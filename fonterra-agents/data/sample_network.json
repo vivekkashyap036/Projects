@@ -1,0 +1,108 @@
+{
+  "_note": "SYNTHETIC sample data for demos and tests. Site codes, volumes, costs and orders are invented and do not describe any real Fonterra site, customer or order.",
+  "as_of": "2026-12-09",
+  "economics": {
+    "kgms_per_season": 1450000000,
+    "milk_value_nzd_per_kl": 870,
+    "tanker_cost_nzd_per_kl_km": 0.11,
+    "storage_overflow_cost_nzd_per_t": 450,
+    "store_transfer_cost_nzd_per_t": 55,
+    "cross_erp_penalty_nzd_per_order": 1500,
+    "aged_stock_credit_nzd_per_t": 120,
+    "indicative_product_value_nzd_per_t": 4000,
+    "late_order_cost_share": 0.05
+  },
+  "rules": {
+    "pack_lead_days": 1,
+    "aged_threshold_days": 270,
+    "close_call_margin": 0.05,
+    "storage_horizon_days": 7,
+    "shelf_life_days": {"WMP": 540, "SMP": 540, "BUTTER": 365},
+    "risk_bands_nzd": {"high": 250000, "medium": 25000},
+    "high_if_days_left_at_most": 1
+  },
+  "regions": {
+    "NTH": {"name": "Northland", "island": "North"},
+    "WKO": {"name": "Waikato", "island": "North"},
+    "TAR": {"name": "Taranaki", "island": "North"},
+    "CAN": {"name": "Canterbury", "island": "South"},
+    "STH": {"name": "Southland", "island": "South"}
+  },
+  "tanker_km": {
+    "NTH-WKO": 250, "WKO-TAR": 230, "NTH-TAR": 450, "WKO-WKO": 40,
+    "NTH-NTH": 30, "TAR-TAR": 30, "CAN-CAN": 50, "STH-STH": 40, "CAN-STH": 480
+  },
+  "milk_plants": [
+    {"id": "MP-NTH-1", "region": "NTH", "capacity_kl_per_day": 3000, "planned_intake_kl": 2600},
+    {"id": "MP-WKO-A", "region": "WKO", "capacity_kl_per_day": 9000, "planned_intake_kl": 8200},
+    {"id": "MP-WKO-B", "region": "WKO", "capacity_kl_per_day": 7000, "planned_intake_kl": 6600},
+    {"id": "MP-TAR-1", "region": "TAR", "capacity_kl_per_day": 6000, "planned_intake_kl": 5000},
+    {"id": "MP-CAN-1", "region": "CAN", "capacity_kl_per_day": 10000, "planned_intake_kl": 8800},
+    {"id": "MP-STH-1", "region": "STH", "capacity_kl_per_day": 8000, "planned_intake_kl": 7400}
+  ],
+  "stores": [
+    {"id": "STR-WKO-1", "region": "WKO", "capacity_t": 12000, "level_t": 9800, "inflow_t_per_day": 650, "outflow_t_per_day": 420},
+    {"id": "STR-TAR-1", "region": "TAR", "capacity_t": 6000, "level_t": 5450, "inflow_t_per_day": 380, "outflow_t_per_day": 150},
+    {"id": "STR-CAN-1", "region": "CAN", "capacity_t": 15000, "level_t": 8000, "inflow_t_per_day": 900, "outflow_t_per_day": 1000},
+    {"id": "STR-STH-1", "region": "STH", "capacity_t": 10000, "level_t": 8900, "inflow_t_per_day": 700, "outflow_t_per_day": 520}
+  ],
+  "pack_plants": [
+    {"id": "PP-WKO-A", "region": "WKO", "erp": "S4",  "weekly_capacity_t": 600, "capabilities": ["WMP:25KG", "WMP:1T", "SMP:25KG", "SMP:1T"]},
+    {"id": "PP-WKO-B", "region": "WKO", "erp": "ECC", "weekly_capacity_t": 300, "capabilities": ["WMP:25KG"]},
+    {"id": "PP-TAR-1", "region": "TAR", "erp": "ECC", "weekly_capacity_t": 250, "capabilities": ["WMP:25KG", "BUTTER:25KG"]},
+    {"id": "PP-CAN-1", "region": "CAN", "erp": "S4",  "weekly_capacity_t": 700, "capabilities": ["WMP:25KG", "WMP:1T", "SMP:25KG", "SMP:1T"]},
+    {"id": "PP-STH-1", "region": "STH", "erp": "ECC", "weekly_capacity_t": 400, "capabilities": ["WMP:25KG", "SMP:25KG", "BUTTER:25KG"]}
+  ],
+  "lanes": [
+    {"from": "PP-WKO-A", "port": "TAU", "nzd_per_t": 38, "days": 1},
+    {"from": "PP-WKO-A", "port": "NAP", "nzd_per_t": 72, "days": 1},
+    {"from": "PP-WKO-A", "port": "NPL", "nzd_per_t": 65, "days": 1},
+    {"from": "PP-WKO-B", "port": "TAU", "nzd_per_t": 40, "days": 1},
+    {"from": "PP-WKO-B", "port": "NAP", "nzd_per_t": 70, "days": 1},
+    {"from": "PP-WKO-B", "port": "NPL", "nzd_per_t": 68, "days": 1},
+    {"from": "PP-TAR-1", "port": "NPL", "nzd_per_t": 22, "days": 1},
+    {"from": "PP-TAR-1", "port": "TAU", "nzd_per_t": 85, "days": 2},
+    {"from": "PP-TAR-1", "port": "NAP", "nzd_per_t": 80, "days": 2},
+    {"from": "PP-CAN-1", "port": "LYT", "nzd_per_t": 18, "days": 1},
+    {"from": "PP-CAN-1", "port": "POE", "nzd_per_t": 61, "days": 1},
+    {"from": "PP-STH-1", "port": "POE", "nzd_per_t": 34, "days": 1},
+    {"from": "PP-STH-1", "port": "LYT", "nzd_per_t": 78, "days": 2},
+    {"from": "PP-STH-1", "port": "NPL", "nzd_per_t": 190, "days": 5}
+  ],
+  "stock_lots": [
+    {"id": "LOT-A01", "pack_plant": "PP-WKO-A", "product": "WMP", "packaging": "1T",   "qty_t": 420, "produced": "2026-10-02"},
+    {"id": "LOT-A02", "pack_plant": "PP-WKO-A", "product": "WMP", "packaging": "25KG", "qty_t": 260, "produced": "2026-11-01"},
+    {"id": "LOT-A03", "pack_plant": "PP-WKO-A", "product": "SMP", "packaging": "25KG", "qty_t": 80,  "produced": "2026-09-15"},
+    {"id": "LOT-B01", "pack_plant": "PP-WKO-B", "product": "WMP", "packaging": "25KG", "qty_t": 150, "produced": "2026-03-10"},
+    {"id": "LOT-B02", "pack_plant": "PP-WKO-B", "product": "WMP", "packaging": "25KG", "qty_t": 140, "produced": "2026-10-20"},
+    {"id": "LOT-T01", "pack_plant": "PP-TAR-1", "product": "BUTTER", "packaging": "25KG", "qty_t": 30, "produced": "2026-02-01"},
+    {"id": "LOT-T02", "pack_plant": "PP-TAR-1", "product": "BUTTER", "packaging": "25KG", "qty_t": 35, "produced": "2026-10-28"},
+    {"id": "LOT-T03", "pack_plant": "PP-TAR-1", "product": "WMP", "packaging": "25KG", "qty_t": 110, "produced": "2026-09-30"},
+    {"id": "LOT-C01", "pack_plant": "PP-CAN-1", "product": "SMP", "packaging": "1T",   "qty_t": 260, "produced": "2026-08-20"},
+    {"id": "LOT-C02", "pack_plant": "PP-CAN-1", "product": "SMP", "packaging": "25KG", "qty_t": 70,  "produced": "2026-02-12"},
+    {"id": "LOT-C03", "pack_plant": "PP-CAN-1", "product": "SMP", "packaging": "25KG", "qty_t": 120, "produced": "2026-10-05"},
+    {"id": "LOT-C04", "pack_plant": "PP-CAN-1", "product": "WMP", "packaging": "25KG", "qty_t": 200, "produced": "2026-11-10"},
+    {"id": "LOT-S01", "pack_plant": "PP-STH-1", "product": "WMP", "packaging": "25KG", "qty_t": 160, "produced": "2026-10-18"},
+    {"id": "LOT-S02", "pack_plant": "PP-STH-1", "product": "BUTTER", "packaging": "25KG", "qty_t": 90, "produced": "2026-09-01"}
+  ],
+  "orders": [
+    {"id": "ORD-1001", "erp": "ECC", "customer": "Customer A", "product": "WMP", "packaging": "25KG", "qty_t": 120, "port": "TAU", "vessel_cutoff": "2026-12-16", "min_remaining_shelf_life_days": 180},
+    {"id": "ORD-1002", "erp": "S4",  "customer": "Customer B", "product": "SMP", "packaging": "1T",   "qty_t": 200, "port": "LYT", "vessel_cutoff": "2026-12-18", "min_remaining_shelf_life_days": 360},
+    {"id": "ORD-1003", "erp": "S4",  "customer": "Customer C", "product": "WMP", "packaging": "25KG", "qty_t": 150, "port": "POE", "vessel_cutoff": "2026-12-15", "min_remaining_shelf_life_days": 300},
+    {"id": "ORD-1004", "erp": "ECC", "customer": "Customer D", "product": "BUTTER", "packaging": "25KG", "qty_t": 60, "port": "NPL", "vessel_cutoff": "2026-12-14", "min_remaining_shelf_life_days": 180},
+    {"id": "ORD-1005", "erp": "S4",  "customer": "Customer E", "product": "WMP", "packaging": "1T",   "qty_t": 300, "port": "TAU", "vessel_cutoff": "2026-12-20", "min_remaining_shelf_life_days": 300},
+    {"id": "ORD-1006", "erp": "ECC", "customer": "Customer F", "product": "WMP", "packaging": "25KG", "qty_t": 220, "port": "TAU", "vessel_cutoff": "2026-12-11", "min_remaining_shelf_life_days": 300},
+    {"id": "ORD-1007", "erp": "ECC", "customer": "Customer G", "product": "WMP", "packaging": "25KG", "qty_t": 80,  "port": "NAP", "vessel_cutoff": "2026-12-17", "min_remaining_shelf_life_days": 300},
+    {"id": "ORD-1008", "erp": "S4",  "customer": "Customer H", "product": "SMP", "packaging": "25KG", "qty_t": 90,  "port": "LYT", "vessel_cutoff": "2026-12-19", "min_remaining_shelf_life_days": 200},
+    {"id": "ORD-1009", "erp": "S4",  "customer": "Customer I", "product": "SMP", "packaging": "25KG", "qty_t": 60,  "port": "TAU", "vessel_cutoff": "2026-12-22", "min_remaining_shelf_life_days": 300}
+  ],
+  "overnight_events": [
+    {"id": "EVT-01", "type": "plant_downtime", "plant": "MP-WKO-B", "hours": 12, "note": "Evaporator fault; maintenance estimate 12 hours"},
+    {"id": "EVT-02", "type": "milk_volume_change", "region": "WKO", "pct": 2.0, "note": "Warm, dry overnight; collections above plan"},
+    {"id": "EVT-03", "type": "milk_volume_change", "region": "CAN", "pct": -3.0, "note": "Heavy rain delayed collections"},
+    {"id": "EVT-04", "type": "milk_volume_change", "region": "NTH", "pct": -1.0, "note": "Minor collection shortfall"},
+    {"id": "EVT-05", "type": "order_change", "order": "ORD-1007", "field": "qty_t", "old": 40, "new": 80, "note": "Customer doubled quantity by email at 02:10"},
+    {"id": "EVT-06", "type": "data_mismatch", "object": "material WMP-26-1T", "product": "WMP", "packaging": "1T", "ecc_value": "net weight 1000 kg", "s4_value": "net weight 900 kg", "note": "Mapping table differs between ECC and S/4"},
+    {"id": "EVT-07", "type": "composition_change", "region": "STH", "fat_pct_delta": 0.2, "protein_pct_delta": 0.05, "note": "Seasonal fat lift"}
+  ]
+}
