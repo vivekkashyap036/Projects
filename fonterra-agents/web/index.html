@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S&amp;OE Planning Agents</title>
+<meta name="claude:search" content="A working planning app that runs two supply chain agents with Claude: a pack-plant nomination agent that assigns sales orders to plants with reasons, and a control tower agent that ranks overnight risks and drafts a daily re-plan. Planners approve or reject each proposal in a shared queue. Looks like an operations console with tabs, tables, a risk register and a live agent log, on synthetic sample data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an operations console planners use every morning
+   IDEA the Control Tower desk itself: tabs for the morning's stops, each a working view with its agent beside it
+   PICTURE the live working views: order table + agent panel, risk register + agent panel, approval queue
+   COLOUR white ground, deep teal header from the proposal deck, green for agents/approve, amber accent, brick red for high risk
+   TYPE Source Serif 4 bold for titles + Source Sans 3
+   LAYOUT laptop: teal header with tabs, then data left and agent panel right; phone: data, then agent panel, stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1a1e);--ink:light-dark(#16262b,#e6eef0);--mut:light-dark(#56686d,#9fb2b7);--panel:light-dark(#eef2f1,#15262b);--line:light-dark(#d5dddc,#25393f);--teal:#14353d;--green:light-dark(#127a63,#3fb592);--amber:#f2a541;--red:light-dark(#b94a32,#e57a5e);--mid:light-dark(#9c6c0e,#f2a541);--low:light-dark(#6f8186,#7f979c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4vw,44px)}h2{font-size:clamp(22px,2.6vw,28px)}h3{font-size:18px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+header{background:var(--teal);color:#eef5f3;padding-top:clamp(22px,3vw,36px)}
+.hd{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between;align-items:end}
+.hd p{margin:6px 0 0;color:#b9d3cd;max-width:60ch}
+.stat{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:#cfe3de}
+.stat b{color:#fff}
+.dotl{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#6f8a87}
+.dotl.on{background:#6fe0b8}.dotl.off{background:var(--amber)}
+nav{display:flex;gap:4px;margin-top:20px;overflow-x:auto}
+nav a{flex:none;color:#cfe3de;text-decoration:none;font-weight:600;padding:12px 16px;border-radius:10px 10px 0 0;min-height:44px}
+nav a:hover{color:#fff}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+nav a:focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
+.cnt{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--amber);color:#14353d;font-size:13px;text-align:center}
+main{padding-block:clamp(22px,3vw,36px)}
+.view{display:none}.view.on{display:block}
+.lede{margin-bottom:18px}.lede p{margin:6px 0 0;color:var(--mut);max-width:72ch}
+.split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
+.agent{background:var(--panel);border-radius:14px;padding:18px 20px;position:sticky;top:12px}
+.agent h3{display:flex;gap:10px;align-items:center}
+.badge{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--green);color:#fff;font:700 14px "Source Sans 3",sans-serif;flex:none}
+.agent p{margin:.5em 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button.b{font:600 15px "Source Sans 3",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.b:hover:not(:disabled){border-color:var(--ink)}
+button.b:focus-visible,select:focus-visible,tr.pick:focus-visible,.risk:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+button.go{background:var(--green);border-color:var(--green);color:#fff}
+button.b:disabled{opacity:.5;cursor:not-allowed}
+select{font:16px "Source Sans 3",sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.out{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:12px;max-height:420px;overflow:auto;font-size:15px}
+.out:empty{display:none}
+.tl{list-style:none;margin:10px 0 0;padding:0;font-size:14px}
+.tl li{padding:6px 0;border-top:1px dashed var(--line)}
+.tl code{font:600 13px ui-monospace,Menlo,monospace;color:var(--green)}
+.tl .err{color:var(--red)}
+.meta{font-size:14px;color:var(--mut)}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:0 9px;border-radius:99px;white-space:nowrap;border:1px solid currentColor}
+.t-high{color:var(--red)}.t-medium{color:var(--mid)}.t-low{color:var(--low)}.t-clear{color:var(--green)}.t-exception{color:var(--mid)}
+.t-approved{color:var(--green)}.t-rejected{color:var(--red)}.t-pending{color:var(--mid)}.t-logged{color:var(--low)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:13px;font-weight:600;color:var(--mut);border-bottom:2px solid var(--ink);padding:6px 8px}
+td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.pick{cursor:pointer}tr.pick:hover td,tr.sel td{background:var(--panel)}
+.detail{margin-top:18px;border-top:2px solid var(--ink);padding-top:14px}
+.ok{color:var(--green);font-weight:700}.no{color:var(--red);font-weight:700}
+ul.ev{list-style:none;margin:0;padding:0}
+ul.ev li{display:grid;grid-template-columns:4.5em minmax(0,1fr) auto;gap:4px 16px;padding:12px 0;border-bottom:1px solid var(--line);align-items:baseline}
+ul.ev .k{font-weight:700;font-size:14px;color:var(--mut)}
+.to{font-size:14px;color:var(--green);font-weight:600;white-space:nowrap}
+.risk{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,26%) 6.5em;gap:4px 14px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+.risk:hover,.risk.sel{background:var(--panel)}
+.bar{height:12px;border-radius:3px}
+.v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.risk .meta{grid-column:1/-1}
+.q{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 18px;padding:14px 0;border-bottom:1px solid var(--line);align-items:center}
+.q p{margin:3px 0 0;font-size:15px;color:var(--mut)}
+.who{font-size:13px;font-weight:700;color:var(--green)}
+.brief{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:12px;font-size:15px;overflow-x:auto}
+.brief h4{margin:.8em 0 .3em;font:700 16px "Source Sans 3",sans-serif}
+.brief table{font-size:14px}
+.note{border-left:4px solid var(--amber);padding:6px 12px;background:var(--panel);margin:12px 0;font-size:15px}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line);padding-block:18px}
+@media(max-width:820px){.split{grid-template-columns:minmax(0,1fr)}.agent{position:static}}
+@media(max-width:600px){ul.ev li{grid-template-columns:minmax(0,1fr)}.risk{grid-template-columns:minmax(0,1fr) 6.5em}.risk .bar{grid-column:1/-1;grid-row:2}.q{grid-template-columns:minmax(0,1fr)}
+table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="hd">
+   <div><h1>S&amp;OE planning agents</h1>
+   <p>Pack-Plant Nomination (04) and Control Tower &amp; Daily Re-plan (01). The agents propose; planners approve. Nothing is written to SAP.</p></div>
+   <div class="stat"><span>Planning day <b id="day">…</b></span><span><span class="dotl" id="cDot"></span><span id="cTxt">Checking Claude…</span></span><span><span class="dotl" id="dDot"></span><span id="dTxt">Checking shared log…</span></span></div>
+  </div>
+  <nav aria-label="Views">
+   <a href="#overnight" data-v="overnight">Overnight</a>
+   <a href="#nominations" data-v="nominations">04 Nominations</a>
+   <a href="#control-tower" data-v="control-tower">01 Control Tower</a>
+   <a href="#approvals" data-v="approvals">Approvals<span class="cnt" id="qCount">0</span></a>
+  </nav>
+ </div>
+</header>
+<main class="wrap">
+ <p class="meta">Synthetic sample network: sites, orders and costs are invented for this demo.</p>
+
+ <section class="view" id="v-overnight">
+  <div class="lede"><h2 id="ovTitle">Overnight changes</h2><p>What came in overnight, and which agent or project picks it up. Run 04 first, then 01: the Control Tower takes in 04's exceptions.</p></div>
+  <ul class="ev" id="events"></ul>
+ </section>
+
+ <section class="view" id="v-nominations">
+  <div class="split">
+   <div>
+    <div class="lede"><h2 id="nomTitle">Nominations</h2><p>The engine checks every pack plant in ECC and S/4 for capability, stock within shelf life, packing capacity and vessel cut-off, then picks the lowest net cost, shipping aged stock first. Select an order to see its options.</p></div>
+    <div class="scroll"><table class="stack" id="orders"></table></div>
+    <div class="detail" id="orderDetail"></div>
+   </div>
+   <aside class="agent" aria-live="polite">
+    <h3><span class="badge">04</span>Pack-Plant Nomination Agent</h3>
+    <p>Proposes the clear-cut orders, then has Claude work each exception: a split or alternative the engine accepts, or an escalation with a concrete action.</p>
+    <div class="row"><button class="b go" id="run04">Run agent 04</button><button class="b" id="stop04" hidden>Stop</button></div>
+    <p class="meta" id="last04"></p>
+    <ul class="tl" id="log04"></ul>
+    <div class="out" id="out04"></div>
+   </aside>
+  </div>
+ </section>
+
+ <section class="view" id="v-control-tower">
+  <div class="split">
+   <div>
+    <div class="lede"><h2 id="riskTitle">Risk register</h2><p>Each signal is scored as NZ$ at stake times likelihood, with days left to act and its top reasons. Low: logged. Medium: a planner reviews. High: the S&amp;OE lead decides today. Select a signal.</p></div>
+    <div id="risks"></div>
+    <div class="detail" id="riskDetail"></div>
+   </div>
+   <aside class="agent" aria-live="polite">
+    <h3><span class="badge">01</span>Control Tower &amp; Re-plan Agent</h3>
+    <p>Reads the overnight changes, the engine's draft milk re-allocation, the storage outlook and 04's alerts, then has Claude publish a draft re-plan with an owner for every medium and high risk.</p>
+    <div class="row"><button class="b go" id="run01">Run agent 01</button><button class="b" id="stop01" hidden>Stop</button></div>
+    <p class="meta" id="last01"></p>
+    <ul class="tl" id="log01"></ul>
+    <div class="out" id="out01"></div>
+    <div id="brief01"></div>
+   </aside>
+  </div>
+ </section>
+
+ <section class="view" id="v-approvals">
+  <div class="lede"><h2 id="qTitle">Approvals</h2><p>Every proposal waits here with its reason. Approve or reject under your role; the decision is logged with your name and time and everyone with the link sees it.</p></div>
+  <div class="row"><label for="role">Deciding as</label><select id="role"><option>Order fulfilment planner</option><option>Control Tower planner</option><option>Inventory planner</option><option>S&amp;OE lead</option></select></div>
+  <div id="queue"></div>
+  <details><summary id="loggedSum">Logged, no action needed</summary><div id="logged"></div></details>
+ </section>
+</main>
+<footer><div class="wrap">Engines are a JavaScript port of the Python package in <code>fonterra-agents/</code>, checked to give identical results. Claude runs on the viewer's own Claude account; the first run asks for permission.</div></footer>
+
+<script src="engine.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nzd = v => v == null ? '–' : Engine.nzd(v);
+const big = v => v >= 1e6 ? 'NZ$' + (v / 1e6).toFixed(2) + 'm' : v >= 1e3 ? 'NZ$' + Math.round(v / 1e3) + 'k' : 'NZ$' + Math.round(v);
+const when = iso => iso ? new Date(iso).toLocaleString('en-NZ', {dateStyle: 'medium', timeStyle: 'short'}) : '';
+const PROJ = {'01':'Control Tower (01)','02':'Network Re-solve (02)','03':'Milk Forecaster (03)','04':'Pack-Plant Nomination (04)','05':'Inventory & Storage (05)','06':'Plant-to-Port (06)','07':'Master Data Steward (07)','08':'Planning Rulebook (08)'};
+const OWNER = {'01':'Control Tower planner','03':'Milk supply planner','04':'Order fulfilment planner','05':'Inventory planner','07':'Master data team'};
+const safeId = s => s.replace(/[^A-Za-z0-9_.~:@+-]/g, '_').slice(0, 180);
+
+let net, base, db = null, sample = null, user = null, uid = null, canWrite = true;
+const S = {decisions: {}, alerts: {}, runs: {}, names: {}, order: null, risk: 0, busy: null};
+const local = {decisions: {}, alerts: {}, runs: {}};
+
+// ---------- store: shared db when available, else this browser only ----------
+const col = c => db.collection(base + '/' + c);
+async function put(c, id, obj) {
+  if (db) await col(c).doc(id).set(JSON.parse(JSON.stringify(obj)));
+  else { local[c][id] = obj; S[c] = {...local[c]}; renderData(); }
+}
+async function patch(c, id, obj) {
+  if (db) await col(c).doc(id).update(obj);
+  else { local[c][id] = {...local[c][id], ...obj}; S[c] = {...local[c]}; renderData(); }
+}
+async function del(c, id) {
+  if (db) await col(c).doc(id).delete();
+  else { delete local[c][id]; S[c] = {...local[c]}; renderData(); }
+}
+function propose(agent, kind, subject, title, reason, payload, status = 'pending') {
+  const id = safeId(`${agent}-${kind}-${subject}`);
+  return put('decisions', id, {id, agent, kind, subject, title, reason, payload, status, at: new Date().toISOString(), by: uid});
+}
+
+// ---------- static views ----------
+function renderStatic() {
+  $('day').textContent = new Date(net.as_of + 'T12:00:00').toLocaleDateString('en-NZ', {day: 'numeric', month: 'short', year: 'numeric'});
+  const route = e => ({plant_downtime: '01 re-plans milk', milk_volume_change: e.pct > 0 ? '01 re-plans milk' : 'Logged for 03', order_change: '04 re-nominates', data_mismatch: '07 data steward', composition_change: 'Logged for 03'})[e.type] || '01';
+  const text = e => ({plant_downtime: `${e.plant} down ${e.hours} hours. ${e.note}.`, milk_volume_change: `${net.regions[e.region]?.name || e.region} milk ${e.pct > 0 ? '+' : ''}${e.pct}%. ${e.note}.`,
+    order_change: `${e.order} ${e.field} ${e.old} → ${e.new}. ${e.note}.`, data_mismatch: `${e.object}: ECC says ${e.ecc_value}, S/4 says ${e.s4_value}.`,
+    composition_change: `${e.region} fat +${e.fat_pct_delta}%, protein +${e.protein_pct_delta}%. ${e.note}.`})[e.type] || e.note;
+  $('ovTitle').textContent = `${net.overnight_events.length} changes came in overnight`;
+  $('events').innerHTML = net.overnight_events.map(e => `<li><span class="k">${esc(e.id)}</span><span><b>${esc(e.type.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()))}.</b> ${esc(text(e))}</span><span class="to">→ ${esc(route(e))}</span></li>`).join('');
+
+  const ne = new Engine.NominationEngine(net); const noms = ne.run(); S.noms = noms;
+  const clear = noms.filter(n => n.status === 'clear').length;
+  $('nomTitle').textContent = `${clear} of ${noms.length} orders are clear-cut; ${noms.length - clear} need the agent`;
+  $('orders').innerHTML = '<thead><tr><th>Order</th><th>Product</th><th class="n">Qty</th><th>Port, cut-off</th><th>ERP</th><th>Engine pick</th><th class="n">Net cost</th><th>Engine</th></tr></thead><tbody>' +
+    noms.map((n, i) => { const o = net.orders.find(o => o.id === n.order_id), a = n.allocations[0];
+      return `<tr class="pick" tabindex="0" data-i="${i}"><td data-l="Order"><b>${esc(o.id)}</b></td><td data-l="Product">${esc(o.product)} ${esc(o.packaging)}</td><td class="n" data-l="Qty">${esc(o.qty_t)} t</td><td data-l="Port, cut-off">${esc(o.port)}, ${esc(o.vessel_cutoff.slice(5))}</td><td data-l="ERP">${esc(o.erp)}</td><td data-l="Engine pick">${esc(n.pack_plant || '–')}</td><td class="n" data-l="Net cost">${a ? nzd(a.cost_nzd) : '–'}</td><td data-l="Engine"><span class="tag t-${n.status}">${n.status === 'clear' ? 'Clear' : 'Exception'}</span></td></tr>`; }).join('') + '</tbody>';
+  document.querySelectorAll('#orders tr.pick').forEach(r => { r.onclick = () => showOrder(+r.dataset.i); r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showOrder(+r.dataset.i); } }; });
+  showOrder(Math.max(0, noms.findIndex(n => n.status !== 'clear')));
+}
+function showOrder(i) {
+  const n = S.noms[i], o = net.orders.find(o => o.id === n.order_id); S.order = i;
+  document.querySelectorAll('#orders tr.pick').forEach(r => r.classList.toggle('sel', +r.dataset.i === i));
+  const cands = n.candidates.filter(c => !c.blockers.some(b => /^cannot pack|^no lane/.test(b)));
+  $('orderDetail').innerHTML = `<h3>${esc(o.id)}: ${esc(o.qty_t)} t ${esc(o.product)} ${esc(o.packaging)} to ${esc(o.port)} by ${esc(o.vessel_cutoff)}</h3>
+   <p>${n.issues.length ? '<b>Needs judgement:</b> ' + n.issues.map(esc).join('; ') : '<b>Engine reason:</b> ' + esc(n.reason)}</p>
+   <div class="scroll"><table><thead><tr><th>Candidate</th><th>ERP</th><th class="n">Net cost</th><th>Result</th></tr></thead><tbody>${cands.map(c => `<tr><td>${esc(c.pack_plant)}${c.pack_plant === n.pack_plant ? ' ★' : ''}</td><td>${esc(c.erp)}${c.cross_erp ? ' ⇄' : ''}</td><td class="n">${c.feasible ? nzd(c.cost_nzd) : '–'}</td><td>${c.feasible ? '<span class="ok">Feasible</span>' + (c.aged_t ? ` · ships ${Math.round(c.aged_t)} t aged stock` : '') : '<span class="no">No:</span> ' + c.blockers.map(esc).join('; ')}</td></tr>`).join('')}</tbody></table></div>
+   <p class="meta">★ engine pick · ⇄ order and plant in different ERPs. ${n.candidates.length - cands.length} other plants can't pack this product or reach this port.</p>`;
+}
+
+// ---------- risk register (rebuilt when 04's alerts change) ----------
+function alertSignals() {
+  return Object.values(S.alerts).filter(a => a.route_to === '01').map(a => ({
+    id: safeId('ALERT-' + a.subject), title: `04: ${a.subject}, ${String(a.issue).slice(0, 90)}`, nzd_at_stake: Number(a.nzd_at_stake) || 0,
+    likelihood: {low: .2, medium: .5, high: .8}[a.severity] ?? .5, days_left: a.vessel_cutoff ? Engine.days(net.as_of, a.vessel_cutoff) : 3,
+    reasons: [String(a.issue), 'Recommended: ' + a.recommended_action], route_to: '04', source: '04'}));
+}
+function renderRisks() {
+  const reg = new Engine.ControlTowerEngine(net).register(alertSignals()); S.reg = reg;
+  const hi = reg.filter(r => r.band === 'high');
+  $('riskTitle').textContent = `${hi.length} high risk${hi.length === 1 ? '' : 's'} for the S&OE lead; the biggest is ${big(reg[0].expected_loss_nzd)}`;
+  const max = Math.sqrt(reg[0].expected_loss_nzd) || 1, colr = b => ({high: 'var(--red)', medium: 'var(--mid)', low: 'var(--low)'})[b];
+  $('risks').innerHTML = reg.map((r, i) => `<div class="risk${i === S.risk ? ' sel' : ''}" tabindex="0" data-i="${i}"><span><span class="tag t-${r.band}">${r.band}</span> ${esc(r.title)}</span><span class="bar" style="width:${Math.max(2, 100 * Math.sqrt(r.expected_loss_nzd) / max)}%;background:${colr(r.band)}"></span><span class="v">${big(r.expected_loss_nzd)}</span><span class="meta">${esc(r.days_left)} days left · fix in ${esc(PROJ[r.route_to] || r.route_to)}</span></div>`).join('') +
+    '<p class="meta">Bars on a square-root scale. Value = expected loss (NZ$ at stake × likelihood).</p>';
+  document.querySelectorAll('.risk').forEach(x => { x.onclick = () => showRisk(+x.dataset.i); x.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showRisk(+x.dataset.i); } }; });
+  showRisk(Math.min(S.risk, reg.length - 1));
+}
+function showRisk(i) {
+  const r = S.reg[i]; S.risk = i;
+  document.querySelectorAll('.risk').forEach(x => x.classList.toggle('sel', +x.dataset.i === i));
+  let extra = '';
+  if (r.id.startsWith('MILK-')) extra = `<div class="scroll"><table><thead><tr><th>Draft move</th><th class="n">kl</th><th class="n">km</th><th class="n">Tanker cost</th></tr></thead><tbody>${r.detail.moves.map(m => `<tr><td>${esc(m.from)} → ${esc(m.to)}</td><td class="n">${m.kl.toLocaleString('en-NZ')}</td><td class="n">${m.km}</td><td class="n">${nzd(m.cost_nzd)}</td></tr>`).join('')}<tr><td><b>No plant with headroom</b></td><td class="n"><b>${r.detail.unplaced_kl.toLocaleString('en-NZ')}</b></td><td></td><td class="n">${nzd(r.detail.unplaced_value_nzd)} of milk</td></tr></tbody></table></div>`;
+  $('riskDetail').innerHTML = `<span class="tag t-${r.band}">${esc(Engine.ROUTING[r.band])}</span><h3 style="margin-top:8px">${esc(r.title)}</h3>
+   <p>${nzd(r.nzd_at_stake)} at stake × ${Math.round(r.likelihood * 100)}% likely = <b>${nzd(r.expected_loss_nzd)}</b> expected loss (${r.cents_per_kgms} c/kgMS), ${esc(r.days_left)} days to act.</p>
+   <ol>${r.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ol>${extra}`;
+}
+
+// ---------- approvals ----------
+function renderQueue() {
+  const all = Object.values(S.decisions);
+  const rank = d => ({escalation: 0, exception: 1, replan_action: 2, nomination: 3})[d.kind] ?? 4;
+  const pending = all.filter(d => d.status === 'pending').sort((a, b) => rank(a) - rank(b) || a.subject.localeCompare(b.subject));
+  const decided = all.filter(d => d.status === 'approved' || d.status === 'rejected').sort((a, b) => (b.decided_at || '').localeCompare(a.decided_at || ''));
+  const logged = all.filter(d => d.status === 'logged');
+  $('qCount').textContent = pending.length;
+  $('qTitle').textContent = all.length ? `${pending.length} proposal${pending.length === 1 ? '' : 's'} waiting, ${decided.length} decided` : 'No proposals yet: run agent 04, then agent 01';
+  const label = {nomination: '04 nominates', exception: '04 asks for a decision', escalation: '01 escalates', replan_action: '01 proposes'};
+  const name = id => id ? (id === uid ? 'you' : S.names[id] || 'a colleague') : 'someone';
+  const item = d => `<div class="q"><div><span class="who">${esc(label[d.kind] || d.kind)}</span> <span class="tag t-${esc(d.payload?.band || d.status)}">${esc(d.payload?.band || d.status)}</span><br><b>${esc(d.title)}</b><p>${esc(d.reason)}</p>${d.payload?.owner ? `<p>Owner: ${esc(d.payload.owner)}</p>` : ''}${d.status !== 'pending' ? `<p><span class="tag t-${esc(d.status)}">${esc(d.status)}</span> by ${esc(name(d.decided_by))} as ${esc(d.role || '')}, ${esc(when(d.decided_at))}</p>` : ''}</div>
+   <div class="row">${d.status === 'pending' ? `<button class="b go" data-a="${esc(d.id)}" ${canWrite ? '' : 'disabled'}>Approve</button><button class="b" data-r="${esc(d.id)}" ${canWrite ? '' : 'disabled'}>Reject</button>` : `<button class="b" data-u="${esc(d.id)}" ${canWrite ? '' : 'disabled'}>Reopen</button>`}</div></div>`;
+  $('queue').innerHTML = pending.map(item).join('') + (decided.length ? '<h3 style="margin-top:22px">Decided</h3>' + decided.map(item).join('') : '');
+  $('loggedSum').textContent = `Logged, no action needed (${logged.length})`;
+  $('logged').innerHTML = logged.map(d => `<div class="q"><div><b>${esc(d.title)}</b><p>${esc(d.reason)}</p></div></div>`).join('') || '<p class="meta">Nothing logged yet.</p>';
+  const ids = [...new Set(all.flatMap(d => [d.by, d.decided_by]).filter(x => x && !(x in S.names)))];
+  if (user && ids.length) user.profiles(ids).then(ps => { let ch = false; for (const id of ids) { S.names[id] = ps?.[id]?.name || ''; ch = true; } if (ch) renderQueue(); }).catch(() => {});
+}
+$('queue').onclick = async e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; b.disabled = true;
+  try {
+    if (b.dataset.u) await patch('decisions', b.dataset.u, {status: 'pending', decided_by: null, decided_at: null, role: null});
+    else await patch('decisions', b.dataset.a || b.dataset.r, {status: b.dataset.a ? 'approved' : 'rejected', decided_by: uid, decided_at: new Date().toISOString(), role: $('role').value});
+  } catch (err) { b.disabled = false; if (err?.code === 'invalid_argument') { canWrite = false; renderQueue(); } }
+};
+try { const r = localStorage.getItem('soe-role'); if (r) $('role').value = r; } catch (e) {}
+$('role').onchange = () => { try { localStorage.setItem('soe-role', $('role').value); } catch (e) {} };
+
+// ---------- agent panels ----------
+function renderRunInfo() {
+  for (const a of ['04', '01']) {
+    const r = S.runs['agent' + a];
+    if (S.busy === a) continue;
+    $('last' + a).textContent = r ? `Last run ${when(r.at)} by ${r.by === uid ? 'you' : S.names[r.by] || 'a colleague'}, ${r.mode === 'claude' ? 'with Claude' : 'engine only'}${r.error ? ' · ' + r.error : ''}.` : 'Not run yet today.';
+    $('out' + a).textContent = r?.text || '';
+    $('log' + a).innerHTML = (r?.log || []).map(logLine).join('');
+    if (a === '01') $('brief01').innerHTML = r?.briefing ? `<div class="brief"><b>${esc(r.headline)}</b>${md(r.briefing)}</div>` : '';
+  }
+  for (const id of ['run04', 'run01']) $(id).disabled = !!S.busy || !canWrite;
+  const label = sample ? 'with Claude' : 'engine only';
+  if (!S.busy) { $('run04').textContent = `Run agent 04 ${label}`; $('run01').textContent = `Run agent 01 ${label}`; }
+}
+const logLine = l => `<li><code>${esc(l.tool)}</code> ${esc(l.input)}<br><span class="${l.err ? 'err' : 'meta'}">→ ${esc(l.out)}</span></li>`;
+function md(src) { // small, safe Markdown: headings, bullets, tables, bold
+  const lines = esc(src).split('\n'); let html = '', inT = false, inL = false;
+  const inline = s => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  for (const ln of lines) {
+    const t = ln.trim();
+    if (t.startsWith('|')) { if (/^\|[\s:|-]+\|$/.test(t)) continue; const cells = t.slice(1, -1).split('|'); html += (inT ? '' : '<div class="scroll"><table>') + '<tr>' + cells.map(c => `<td>${inline(c.trim())}</td>`).join('') + '</tr>'; inT = true; continue; }
+    if (inT) { html += '</table></div>'; inT = false; }
+    if (/^[-*] /.test(t)) { html += (inL ? '' : '<ul>') + `<li>${inline(t.slice(2))}</li>`; inL = true; continue; }
+    if (inL) { html += '</ul>'; inL = false; }
+    if (/^#{1,6} /.test(t)) html += `<h4>${inline(t.replace(/^#+ /, ''))}</h4>`;
+    else if (t) html += `<p>${inline(t)}</p>`;
+  }
+  return html + (inT ? '</table></div>' : '') + (inL ? '</ul>' : '');
+}
+function renderData() { renderQueue(); renderRisks(); renderRunInfo(); }
+
+function startRun(a) {
+  S.busy = a; const ctl = new AbortController(), log = [];
+  $('stop' + a).hidden = false; $('stop' + a).onclick = () => ctl.abort();
+  $('run' + a).textContent = 'Running…'; renderRunInfo();
+  $('out' + a).textContent = 'Thinking…'; $('log' + a).innerHTML = ''; if (a === '01') $('brief01').innerHTML = '';
+  $('last' + a).textContent = sample ? 'Claude is working. The first run asks you to allow it; a run takes about one to two minutes.' : 'Running the engine.';
+  const addLog = l => { log.push(l); $('log' + a).insertAdjacentHTML('beforeend', logLine(l)); };
+  return {ctl, log, addLog, onText: ({text}) => { $('out' + a).textContent = text; }};
+}
+function endRun(a) { S.busy = null; $('stop' + a).hidden = true; renderRunInfo(); }
+function sampleError(e) {
+  if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed', 'tools_unavailable'].includes(e?.code)) { sample = null; setClaude(); return 'Claude is not available here, so the engine handled the rest'; }
+  return ({cancelled: 'Stopped', rate_limited: 'Claude usage limit reached; try later', refused: 'Claude declined this request', session_expired: 'Sign in again to use Claude'})[e?.code] || 'Claude could not finish (' + (e?.code || 'error') + ')';
+}
+
+// ----- agent 04 -----
+const RULES04 = `You are the Pack-Plant Nomination Agent in a dairy co-operative's S&OE planning programme. SAP ECC and S/4HANA run side by side, and you nominate a pack plant for every open sales order across both, with a reason a planner can check.
+
+The clear-cut orders are already proposed by the deterministic engine. Your job is the exceptions below. For EACH exception, do exactly one of:
+- propose_nomination: when the rules allow a fix (a split across plants, or the engine's pick once you judge the flagged issue does not change the answer). The engine re-checks feasibility and returns an error if any part fails; then reconsider.
+- raise_exception: when the issue needs a person (customer confirmation, a data mismatch, a cut-off that cannot be met). Give a concrete recommended action and your best NZ$-at-stake estimate, stating how you estimated it in the issue text.
+Use only the numbers given; never invent stock, costs or capacities. Handle all exceptions in one round of tool calls where you can.
+
+When done, reply to the planner in under 150 words, plain text: what was nominated automatically, what you proposed after review and why, what you escalated and what you need from them. No preamble.`;
+$('run04').onclick = async () => {
+  if (S.busy) return; const R = startRun('04');
+  const eng = new Engine.NominationEngine(net); eng.run();
+  const decided = new Set(Object.values(S.decisions).filter(d => d.agent === '04' && (d.status === 'approved' || d.status === 'rejected')).map(d => d.subject));
+  let text = '', mode = 'engine', error = '';
+  try {
+    for (const d of Object.values(S.decisions)) if (d.agent === '04' && d.status === 'pending') await del('decisions', d.id);
+    for (const al of Object.values(S.alerts)) if (al.source === '04') await del('alerts', al.id);
+    const nom = Object.values(eng.results), exc = nom.filter(n => n.status !== 'clear' && !decided.has(n.order_id));
+    for (const n of nom) if (n.status === 'clear' && !decided.has(n.order_id)) {
+      await propose('04', 'nomination', n.order_id, `${n.order_id} → ${n.pack_plant}`, n.reason, {allocations: n.allocations, mode: 'engine'});
+      R.addLog({tool: 'engine', input: n.order_id, out: 'clear-cut: proposed ' + n.pack_plant});
+    }
+    const handled = new Set();
+    const raise = async (oid, sev, issue, action, atStake) => {
+      const o = net.orders.find(o => o.id === oid);
+      await put('alerts', safeId('04-' + oid), {source: '04', subject: oid, severity: sev, issue, recommended_action: action, nzd_at_stake: atStake, vessel_cutoff: o.vessel_cutoff, route_to: '01', at: new Date().toISOString()});
+      await propose('04', 'exception', oid, `${oid}: ${issue}`.slice(0, 200), action, {severity: sev, nzd_at_stake: atStake, band: sev});
+      handled.add(oid);
+    };
+    if (sample && exc.length) {
+      const facts = exc.map(n => ({order: net.orders.find(o => o.id === n.order_id), engine_pick: n.pack_plant, issues: n.issues,
+        candidates: n.candidates.filter(c => !c.blockers.some(b => /^cannot pack|^no lane/.test(b))).map(c => ({pack_plant: c.pack_plant, erp: c.erp, feasible: c.feasible, net_cost_nzd: c.cost_nzd && Math.round(c.cost_nzd), blockers: c.blockers, eligible_stock_t: c.eligible_stock_t, cross_erp: c.cross_erp, aged_t: c.aged_t}))}));
+      const prompt = `${RULES04}\n\nPlanning day: ${net.as_of}\nClear-cut orders already proposed: ${nom.filter(n => n.status === 'clear').map(n => n.order_id + '→' + n.pack_plant).join(', ') || 'none'}\nPacking capacity still unreserved (t): ${JSON.stringify(eng.cap)}\nIndicative product value: NZ$${net.economics.indicative_product_value_nzd_per_t}/t\n\nEXCEPTIONS (JSON):\n${JSON.stringify(facts, null, 1)}`;
+      const tools = [
+        {name: 'propose_nomination', description: 'Propose a nomination for an exception order: one allocation for a single plant or several for a split, quantities adding up to the order. Returns the decision id and net cost, or an error saying which rule failed.',
+          inputSchema: {type: 'object', properties: {order_id: {type: 'string'}, allocations: {type: 'array', items: {type: 'object', properties: {pack_plant: {type: 'string'}, qty_t: {type: 'number'}}, required: ['pack_plant', 'qty_t']}}, reason: {type: 'string'}}, required: ['order_id', 'allocations', 'reason']},
+          execute: async inp => {
+            const oid = String(inp.order_id), parts = (Array.isArray(inp.allocations) ? inp.allocations : []).map(p => ({pack_plant: String(p.pack_plant), qty_t: Number(p.qty_t)}));
+            if (!eng.results[oid] || !exc.some(n => n.order_id === oid)) throw new Error('not an open exception: ' + oid);
+            if (handled.has(oid)) throw new Error(oid + ' is already handled');
+            const before = eng.results[oid].allocations; eng.release(oid);
+            const chk = eng.checkSplit(oid, parts);
+            if (!chk.ok) { eng.commit(oid, before); R.addLog({tool: 'propose_nomination', input: oid + ' ' + parts.map(p => p.pack_plant + ' ' + p.qty_t + ' t').join(' + '), out: 'rejected: ' + chk.problems.join('; '), err: 1}); throw new Error('not feasible: ' + chk.problems.join('; ')); }
+            eng.commit(oid, chk.allocs);
+            await propose('04', 'nomination', oid, `${oid} → ${chk.allocs.map(x => x.pack_plant + (chk.allocs.length > 1 ? ' ' + x.qty_t + ' t' : '')).join(' + ')}`, String(inp.reason || ''), {allocations: chk.allocs, mode: 'agent_reviewed', engine_issues: eng.results[oid].issues});
+            handled.add(oid);
+            R.addLog({tool: 'propose_nomination', input: oid + ' ' + parts.map(p => p.pack_plant + ' ' + p.qty_t + ' t').join(' + '), out: 'proposed, net cost ' + nzd(chk.cost)});
+            return {status: 'pending planner approval', net_cost_nzd: Math.round(chk.cost)};
+          }},
+        {name: 'raise_exception', description: 'Send an order you cannot settle to the Control Tower and the planner, with a concrete recommended action. Returns confirmation.',
+          inputSchema: {type: 'object', properties: {order_id: {type: 'string'}, severity: {type: 'string', enum: ['low', 'medium', 'high']}, issue: {type: 'string'}, recommended_action: {type: 'string'}, nzd_at_stake: {type: 'number'}}, required: ['order_id', 'severity', 'issue', 'recommended_action', 'nzd_at_stake']},
+          execute: async inp => {
+            const oid = String(inp.order_id);
+            if (!exc.some(n => n.order_id === oid)) throw new Error('not an open exception: ' + oid);
+            if (handled.has(oid)) throw new Error(oid + ' is already handled');
+            const sev = ['low', 'medium', 'high'].includes(inp.severity) ? inp.severity : 'medium';
+            await raise(oid, sev, String(inp.issue || ''), String(inp.recommended_action || ''), Number(inp.nzd_at_stake) || 0);
+            R.addLog({tool: 'raise_exception', input: `${oid} (${sev})`, out: 'sent to Control Tower: ' + inp.recommended_action});
+            return {routed_to: 'Control Tower (01)'};
+          }}];
+      try { const res = await sample(prompt, {tools, signal: R.ctl.signal, onText: R.onText}); text = res.text; mode = 'claude'; }
+      catch (e) { error = sampleError(e); text = e?.text || ''; if (handled.size) mode = 'claude'; }
+    }
+    for (const n of exc) if (!handled.has(n.order_id)) {
+      const o = net.orders.find(o => o.id === n.order_id);
+      await raise(n.order_id, 'medium', n.issues.join('; '), 'Planner to review the candidate plants and decide.', Math.round(o.qty_t * net.economics.indicative_product_value_nzd_per_t * net.economics.late_order_cost_share));
+      R.addLog({tool: 'engine', input: n.order_id, out: 'exception sent to planner'});
+    }
+    if (!text) text = `${nom.filter(n => n.status === 'clear').length} orders proposed by the engine; ${exc.length} exceptions sent to the planner.`;
+    await put('runs', 'agent04', {agent: '04', text, mode, error, at: new Date().toISOString(), by: uid, log: R.log.slice(0, 40)});
+  } catch (e) { $('last04').textContent = 'Could not save the run: ' + (e?.message || e); }
+  endRun('04');
+};
+
+// ----- agent 01 -----
+const RULES01 = `You are the Control Tower & Daily Re-plan Agent in a dairy co-operative's S&OE planning programme. Each morning you turn the overnight changes into a draft re-plan a planner can approve in minutes, instead of a 100+ person milk call.
+
+Use only the numbers below; never invent volumes, capacities or costs. If you spot a risk the register misses (for example a combination of signals), you may add it with score_additional_risk, stating how you estimated the NZ$.
+Then call publish_replan ONCE: a headline, a short Markdown briefing for planners (what changed, the draft milk moves, storage actions, order and data issues, and any gap the engine's fix leaves open with the options a planner would weigh), and one concrete action with an owner role (not a person's name) for EVERY medium and high signal. Low signals are logged automatically. If publish_replan returns an error, fix the problem and call it again.
+
+Finally reply with a note to the S&OE lead in under 150 words, plain text: what changed overnight, what is at stake, what needs their decision today. No preamble.`;
+$('run01').onclick = async () => {
+  if (S.busy) return; const R = startRun('01');
+  const ct = new Engine.ControlTowerEngine(net), extra = [], alerts = alertSignals();
+  const reg = () => ct.register([...alerts, ...extra]);
+  let text = '', mode = 'engine', error = '', brief = null;
+  const publish = async (headline, briefing, actions) => {
+    if (brief) throw new Error("today's re-plan is already published");
+    const sig = Object.fromEntries(reg().map(s => [s.id, s]));
+    const unknown = actions.filter(x => !sig[x.signal_id]).map(x => x.signal_id);
+    if (unknown.length) throw new Error('unknown signal ids: ' + unknown.join(', ') + '. Use ids from the register.');
+    const missing = Object.values(sig).filter(s => s.band !== 'low' && !actions.some(x => x.signal_id === s.id)).map(s => s.id);
+    if (missing.length) throw new Error('medium/high signals without an action: ' + missing.join(', '));
+    for (const d of Object.values(S.decisions)) if (d.agent === '01' && (d.status === 'pending' || d.status === 'logged')) await del('decisions', d.id);
+    for (const x of actions) { const s = sig[x.signal_id];
+      await propose('01', s.band === 'high' ? 'escalation' : 'replan_action', s.id, s.title, x.action, {owner: x.owner, band: s.band, expected_loss_nzd: Math.round(s.expected_loss_nzd), route: Engine.ROUTING[s.band]}); }
+    for (const s of Object.values(sig)) if (s.band === 'low') await propose('01', 'monitor', s.id, s.title, Engine.ROUTING.low, {band: 'low'}, 'logged');
+    brief = {headline, briefing};
+    $('brief01').innerHTML = `<div class="brief"><b>${esc(headline)}</b>${md(briefing)}</div>`;
+    return actions.length;
+  };
+  try {
+    if (sample) {
+      const st = ct.status().map(s => ({...s, balance_kl: Math.round(s.balance_kl)}));
+      const regView = reg().map(s => ({id: s.id, band: s.band, title: s.title, expected_loss_nzd: Math.round(s.expected_loss_nzd), nzd_at_stake: Math.round(s.nzd_at_stake), likelihood: s.likelihood, days_left: s.days_left, reasons: s.reasons, fix_in_project: s.route_to}));
+      const prompt = `${RULES01}\n\nPlanning day: ${net.as_of}\n\nOVERNIGHT EVENTS:\n${JSON.stringify(net.overnight_events)}\n\nMILK PLANTS (balance_kl > 0 = surplus it cannot process today):\n${JSON.stringify(st)}\n\nENGINE DRAFT MILK RE-ALLOCATION:\n${JSON.stringify(ct.reallocation())}\n\nSTORAGE OUTLOOK (7 days):\n${JSON.stringify(ct.storage(7))}\n\nRISK REGISTER (ranked; includes alerts from agent 04):\n${JSON.stringify(regView, null, 1)}\n\nRouting: ${JSON.stringify(Engine.ROUTING)}`;
+      const tools = [
+        {name: 'score_additional_risk', description: 'Add a risk the register does not have, scored with the same rules. Returns its band and expected loss.',
+          inputSchema: {type: 'object', properties: {id: {type: 'string'}, title: {type: 'string'}, nzd_at_stake: {type: 'number'}, likelihood: {type: 'number'}, days_left: {type: 'number'}, reasons: {type: 'array', items: {type: 'string'}}, route_to: {type: 'string'}}, required: ['id', 'title', 'nzd_at_stake', 'likelihood', 'days_left', 'reasons', 'route_to']},
+          execute: async inp => {
+            const id = safeId(String(inp.id || 'EXTRA'));
+            if (reg().some(s => s.id === id)) throw new Error('signal ' + id + ' already exists');
+            const x = {id, title: String(inp.title), nzd_at_stake: Number(inp.nzd_at_stake) || 0, likelihood: Number(inp.likelihood), days_left: Number(inp.days_left) || 0, reasons: (inp.reasons || []).map(String), route_to: String(inp.route_to || '01'), source: '01'};
+            const scored = Engine.score({...x, reasons: [...x.reasons]}, net.rules, net.economics);
+            extra.push(x);
+            R.addLog({tool: 'score_additional_risk', input: x.title, out: `${scored.band}, ${nzd(scored.expected_loss_nzd)} expected loss`});
+            return {id, band: scored.band, expected_loss_nzd: Math.round(scored.expected_loss_nzd)};
+          }},
+        {name: 'publish_replan', description: "Publish today's draft re-plan once. Each action goes to the approval queue; high-band ones are escalations to the S&OE lead. Returns how many actions were queued, or an error naming what to fix.",
+          inputSchema: {type: 'object', properties: {headline: {type: 'string'}, briefing_markdown: {type: 'string'}, actions: {type: 'array', items: {type: 'object', properties: {signal_id: {type: 'string'}, action: {type: 'string'}, owner: {type: 'string'}}, required: ['signal_id', 'action', 'owner']}}}, required: ['headline', 'briefing_markdown', 'actions']},
+          execute: async inp => {
+            const acts = (Array.isArray(inp.actions) ? inp.actions : []).map(x => ({signal_id: String(x.signal_id), action: String(x.action), owner: String(x.owner)}));
+            try { const n = await publish(String(inp.headline || ''), String(inp.briefing_markdown || ''), acts); R.addLog({tool: 'publish_replan', input: `${n} actions`, out: 'published to the approval queue'}); return {queued_actions: n}; }
+            catch (e) { R.addLog({tool: 'publish_replan', input: `${acts.length} actions`, out: e.message, err: 1}); throw e; }
+          }}];
+      try { const res = await sample(prompt, {tools, signal: R.ctl.signal, onText: R.onText}); text = res.text; mode = 'claude'; }
+      catch (e) { error = sampleError(e); text = e?.text || ''; if (brief) mode = 'claude'; }
+    }
+    if (!brief && !sample) {
+      const r = reg();
+      const rows = r.map(s => `| ${s.band} | ${s.title} | ${big(s.expected_loss_nzd)} | ${s.days_left} | ${s.reasons.join('; ')} |`).join('\n');
+      await publish(`${r.filter(s => s.band === 'high').length} high-risk signals overnight (engine only)`, `| Band | Signal | Expected loss | Days left | Reasons |\n|---|---|---|---|---|\n${rows}`,
+        r.filter(s => s.band !== 'low').map(s => ({signal_id: s.id, owner: OWNER[s.route_to] || 'S&OE lead', action: s.reasons[s.reasons.length - 1]})));
+      R.addLog({tool: 'engine', input: 'register', out: 'published engine re-plan'});
+      text = 'Engine-only re-plan published. Run with Claude for a written briefing and judgement on the gaps.';
+    }
+    if (!brief) error = error || 'The agent finished without publishing a re-plan; run it again';
+    await put('runs', 'agent01', {agent: '01', text, mode, error, headline: brief?.headline || '', briefing: brief?.briefing || '', at: new Date().toISOString(), by: uid, log: R.log.slice(0, 40)});
+  } catch (e) { $('last01').textContent = 'Could not save the run: ' + (e?.message || e); }
+  endRun('01');
+};
+
+// ---------- routing ----------
+const VIEWS = ['overnight', 'nominations', 'control-tower', 'approvals'];
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'nominations';
+  document.querySelectorAll('nav a').forEach(a => { if (a.dataset.v !== v) a.removeAttribute('aria-current'); else a.setAttribute('aria-current', 'page'); });
+  VIEWS.forEach(x => $('v-' + x).classList.toggle('on', x === v));
+}
+window.addEventListener('hashchange', route);
+
+// ---------- capabilities ----------
+function setClaude() { $('cDot').className = 'dotl ' + (sample ? 'on' : 'off'); $('cTxt').textContent = sample ? 'Agents run with Claude' : 'Claude unavailable: engine only'; renderRunInfo(); }
+function setDb(txt, on) { $('dDot').className = 'dotl ' + (on ? 'on' : 'off'); $('dTxt').textContent = txt; }
+async function initCaps() {
+  const C = window.claude;
+  if (!C?.use) { setClaude(); setDb('Decisions kept in this browser only', false); return; }
+  C.use('sample').then(s => { sample = s; setClaude(); });
+  C.use('user').then(async u => {
+    user = u; if (!u) return;
+    try { uid = await u.id(); } catch (e) {}
+    try { const w = await u.can('data.write'); if (w === false) { canWrite = false; renderData(); } } catch (e) {}
+    renderData();
+  });
+  db = await C.use('db');
+  if (!db) { setDb('Decisions kept in this browser only', false); return; }
+  setDb('Connecting to shared log…', false);
+  const timer = setTimeout(() => setDb('Shared log not reachable yet', false), 10000);
+  const sub = c => col(c).onSnapshot(snap => {
+    S[c] = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
+    if (!snap.metadata.fromCache) { clearTimeout(timer); setDb('Shared decision log: live', true); }
+    if (c === 'runs' && S.busy) renderQueue(); else renderData();
+  }, () => { clearTimeout(timer); setDb('Shared log unavailable', false); });
+  const unsubs = ['decisions', 'alerts', 'runs'].map(sub);
+}
+
+// ---------- boot ----------
+fetch('network.json').then(r => r.json()).then(raw => {
+  net = Engine.prepare(raw); base = 'days/' + net.as_of;
+  renderStatic(); renderData(); route(); initCaps();
+}).catch(() => { document.querySelector('main').insertAdjacentHTML('afterbegin', '<p class="note">The network snapshot could not be loaded.</p>'); });
+}
+</script>
+</body>
+</html>
