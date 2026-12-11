@@ -68,6 +68,15 @@ Outputs go to `runs/<as_of>/`: `nominations_summary.md`, `daily_replan.md`, `not
   * ORD-1005: the WMP 1T material has a different net weight in ECC and S/4.
 * **01:** MP-WKO-B is down 12 h, leaving 3,232 kl of milk with nowhere to go. The draft moves 2,062 kl to three plants for about NZ$40k in tanker cost, and 1,170 kl is left for the S&OE lead to decide. STR-TAR-1 is full in 2.4 days. The data mismatch goes to project 07, the order change to 04 and storage to 05.
 
+## Web app (deployed)
+
+`web/` is the same two agents as a browser app, published as a claude.ai artifact: **https://claude.ai/artifact/LJNAJRqQAwxPbvrxwnESGb** (private to the owner until shared from its Share menu).
+
+* `web/engine.js` is a JavaScript port of the engines. `node tests/engine_parity.mjs <(python3 -m fonterra_agents.export_reference)` checks that it gives the same results as the Python.
+* Claude runs on the viewer's own Claude account through the artifact's `sample` capability, with the same tools and validation as the Python agents. The first run asks the viewer for permission. Without Claude, the page runs in engine-only mode.
+* Decisions, alerts and runs go to the artifact's shared database under `days/<as_of>/`, so everyone with the link sees the same approval queue, with who decided what and when.
+* `web/network.json` is the snapshot the app reads. Replace it to run on other data.
+
 ## Going to real data
 1. Replace `load_network` with adapters that read from SAP ECC, S/4 and APO through SAP's interfaces, plus the milk-call inputs, keeping the same shape as `sample_network.json`.
 2. Move the `rules` block into the Planning Rulebook (project 08) when it exists.
