@@ -77,6 +77,12 @@ Outputs go to `runs/<as_of>/`: `nominations_summary.md`, `daily_replan.md`, `not
 * Decisions, alerts and runs go to the artifact's shared database under `days/<as_of>/`, so everyone with the link sees the same approval queue, with who decided what and when.
 * `web/network.json` is the snapshot the app reads. Replace it to run on other data.
 
+## Explaining it to others
+
+* [`docs/SOE_Planning_Agents_Explainer.pdf`](docs/SOE_Planning_Agents_Explainer.pdf): a two-page explainer in plain words.
+* Slide deck: **https://claude.ai/artifact/36LFWMNPhLZaQJTeLZDrZV** (8 slides, with speaker notes; private to the owner until shared from its Share menu).
+* Walkthrough of one planning morning: **https://claude.ai/artifact/XrAJp9J6VsH6EtGT6R1QK1** (same sharing rule).
+
 ## Going to real data
 1. Replace `load_network` with adapters that read from SAP ECC, S/4 and APO through SAP's interfaces, plus the milk-call inputs, keeping the same shape as `sample_network.json`.
 2. Move the `rules` block into the Planning Rulebook (project 08) when it exists.
