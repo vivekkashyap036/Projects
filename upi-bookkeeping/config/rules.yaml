@@ -1,0 +1,46 @@
+# Tax rules used by the assistant. EVERY value here must be confirmed by a chartered accountant
+# before real use. They were collected in December 2026 from secondary sources (tax blogs and
+# fintech guides), not from official notifications. The assistant shows these as guidance and
+# drafts only; it never files anything.
+rules_as_of: "2026-12"
+verified_by_professional: false
+
+financial_year_start_month: 4        # Indian financial year runs April to March
+
+gst:
+  # Registration threshold on aggregate turnover in a financial year. Aggregate turnover
+  # includes exempt sales when a trader sells any taxable goods.
+  goods_threshold: 4000000           # Rs 40 lakh, goods-only suppliers, most states
+  goods_threshold_special: 2000000   # Rs 20 lakh in some special-category states (sources differ)
+  warn_at_share: 0.75                # start warning at 75% of the threshold
+  # Section 23(1)(a) CGST Act: a person supplying EXCLUSIVELY wholly exempt goods is not liable
+  # to register, whatever the turnover. Fresh (unprocessed) vegetables, fruit and flowers are
+  # generally listed as exempt. Any taxable sale breaks the "exclusively" test.
+  exempt_categories: ["fresh_vegetables", "fresh_fruit", "fresh_flowers"]
+  composition:
+    turnover_limit: 15000000         # Rs 1.5 crore (most states; lower in special-category states)
+    trader_rate: 0.01                # 1% of turnover of taxable supplies for traders (verify)
+    cmp08_due_day: 18                # CMP-08 due on the 18th of the month after each quarter
+    gstr4_due: "06-30"               # GSTR-4 annual return due 30 June after the year (was 30 April)
+  sources:
+    - "https://cleartax.in/s/gst-registration-limits-increased"
+    - "https://www.taxmann.com/post/blog/gst-registration-limit"
+    - "https://cleartax.in/v/gst/gst-acts/cgst-section-23-persons-not-liable-for-registration"
+    - "https://www.taxscan.in/top-stories/gstr-4-vs-cmp-08-due-dates-differences-and-complete-filing-guide-for-composition-taxpayers-2025-26-1444682"
+
+income_tax:
+  # Income-tax Act, 2025 (from tax year 2026-27): presumptive scheme for small businesses is in
+  # Section 58 (formerly Section 44AD of the 1961 Act).
+  act: "Income-tax Act, 2025, Section 58 (formerly 44AD)"
+  presumptive_rate_digital: 0.06     # 6% of receipts through banking/digital channels (UPI counts)
+  presumptive_rate_other: 0.08       # 8% of cash receipts
+  turnover_limit: 20000000           # Rs 2 crore; Rs 3 crore if cash receipts <= 5% (NOT verified)
+  turnover_limit_low_cash: 30000000
+  low_cash_share: 0.05
+  basic_exemption_new_regime: 400000 # nil-rate slab under the new regime (secondary source)
+  rebate_income_limit: 1200000       # no tax up to Rs 12 lakh taxable income via rebate (secondary)
+  return_due: "07-31"                # usual due date for non-audit returns (NOT verified for 2026-27)
+  sources:
+    - "https://www.incometaxindia.gov.in/w/section-58-144"
+    - "https://www.taxscan.in/top-stories/section-58-vs-section-44ad-what-changes-for-small-businesses-under-new-income-tax-act-1448084"
+    - "https://www.tatacapital.com/blog/wealth-services/personal-income-tax-slabs/"

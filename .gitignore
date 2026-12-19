@@ -30,3 +30,7 @@ __pycache__/
 nbfc-cashflow-credit/data/*.parquet
 nbfc-cashflow-credit/data/*.csv
 nbfc-cashflow-credit/artifacts/
+
+# UPI bookkeeping assistant
+upi-bookkeeping/artifacts/
+upi-bookkeeping/data/*.json

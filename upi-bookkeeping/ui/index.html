@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hisaab: UPI bookkeeping</title>
+<style>
+/* A vendor's money book on a phone: big plain numbers, money in = teal, money out = amber, checks = red. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f8,#0b1424);--card:light-dark(#ffffff,#111d31);--ink:light-dark(#0d1f3c,#e8eef7);--ink2:light-dark(#4a5a70,#b4c0d3);--mute:light-dark(#6b7a90,#8494ab);--line:light-dark(#e1e6ec,#22324c);--teal:light-dark(#0f8f7e,#2bb9a5);--teal-soft:light-dark(#e3f4f1,#123a3a);--amber:light-dark(#c47d00,#f5a623);--amber-soft:light-dark(#fdf1dc,#3a2f17);--red:light-dark(#c2412d,#ec6a55);--red-soft:light-dark(#fbe7e3,#3d1f1d);--navy:#0d1f3c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif;overflow-x:clip}
+header{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,4vw) 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header b{font-size:19px;letter-spacing:-.01em}
+header .sp{flex:1}
+header select{width:auto;max-width:60vw}
+header select,header button{font:inherit;font-size:14px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;padding:6px 8px}
+header option{color:#0d1f3c}
+.tag{font-size:11px;font-weight:800;background:#f5a623;color:#0d1f3c;border-radius:99px;padding:2px 8px}
+nav{position:sticky;top:0;z-index:4;background:var(--card);border-bottom:1px solid var(--line);display:flex;overflow-x:auto;padding:0 max(8px,3vw)}
+nav button{flex:1 0 auto;border:0;background:none;color:var(--ink2);font:inherit;font-weight:700;padding:13px 12px;border-bottom:3px solid transparent;cursor:pointer}
+nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--teal)}
+main{max-width:1080px;margin:0 auto;padding:16px max(16px,4vw) 60px}
+section[hidden]{display:none}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+@media(max-width:760px){.g2{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font-size:18px;margin:0 0 10px}
+.big{font-size:clamp(34px,7vw,46px);font-weight:800;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums}
+.muted{color:var(--mute);font-size:14px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.row:last-child{border-bottom:0}
+.in{color:var(--teal);font-weight:700}.out{color:var(--amber);font-weight:700}
+.split{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--line);margin:10px 0 6px}
+.split i{display:block;height:100%}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink2)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
+.fig{position:relative;height:170px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-size:11px;fill:var(--mute)}
+.say{background:var(--teal-soft);border-radius:12px;padding:12px 14px;font-size:16px;line-height:1.6}
+.pill{display:inline-block;font-size:12px;font-weight:800;border-radius:99px;padding:2px 9px;background:var(--line);color:var(--ink2)}
+.lv-ok{background:var(--teal-soft);color:var(--teal)}.lv-watch{background:var(--amber-soft);color:var(--amber)}.lv-act{background:var(--red-soft);color:var(--red)}.lv-registered{background:var(--teal-soft);color:var(--teal)}
+.chk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+.chk:last-child{border-bottom:0}
+select,input,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--card);color:var(--ink);width:100%}
+.btn{background:var(--teal);color:#fff;border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:800;cursor:pointer}
+.btn.sec{background:var(--line);color:var(--ink)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.chips button{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:99px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+.msg{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:15px}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--mute)}
+.scroll{overflow-x:auto}
+.empty{color:var(--mute);text-align:center;padding:30px 10px}
+.lang{display:flex;gap:6px}
+.lang button[aria-pressed=true]{background:#fff;color:#0d1f3c}
+</style>
+</head>
+<body>
+<header>
+  <b>Hisaab</b><span class="tag">SYNTHETIC DEMO</span>
+  <span class="sp"></span>
+  <select id="vendor" aria-label="Demo vendor"></select>
+  <div class="lang" role="group" aria-label="Language"><button data-l="en" aria-pressed="true">EN</button><button data-l="hi" aria-pressed="false">हिं</button></div>
+</header>
+<nav role="tablist">
+  <button data-t="month" aria-selected="true">This month</button>
+  <button data-t="check">To check <span id="nchk" class="pill"></span></button>
+  <button data-t="add">Add cash</button>
+  <button data-t="tax">Tax</button>
+  <button data-t="share">Share with lender</button>
+</nav>
+<main>
+<section id="t-month" class="grid g2">
+  <div class="card">
+    <div class="muted" id="mlabel">Kept this month, after stock and costs</div>
+    <div class="big" id="kept">–</div>
+    <div class="split" id="split"></div>
+    <div class="legend"><span style="--c:var(--teal)" id="lupi">UPI</span><span style="--c:color-mix(in srgb,var(--teal) 45%,transparent)" id="lcash">Cash</span></div>
+    <div style="margin-top:10px" id="lines"></div>
+  </div>
+  <div class="grid" style="align-content:start">
+    <div class="card"><h2 id="sayh">Your month in short</h2><div class="say" id="say">–</div><div class="note" id="saysrc"></div></div>
+    <div class="card"><h2>Daily sales, last 30 days</h2><div class="fig"><svg id="bars" role="img" aria-label="Daily sales for the last 30 days"></svg></div>
+      <div class="legend"><span style="--c:var(--teal)">UPI</span><span style="--c:color-mix(in srgb,var(--teal) 45%,transparent)">Cash (you added)</span></div></div>
+  </div>
+  <div class="card" style="grid-column:1/-1"><h2>Recent UPI payments</h2><div class="scroll"><table><thead><tr><th>Date</th><th>Kind</th><th>Amount</th></tr></thead><tbody id="recent"></tbody></table></div>
+    <p class="note">Customer UPI IDs are scrambled the moment they arrive; the app never stores them.</p></div>
+</section>
+
+<section id="t-check" hidden>
+  <div class="card"><h2>Please check these</h2><p class="muted">The app was not sure about these payments. Change the kind if it is wrong; your books update at once.</p><div id="checks"></div></div>
+</section>
+
+<section id="t-add" hidden class="grid g2">
+  <div class="card">
+    <h2>Tell the app about cash</h2>
+    <p class="muted">UPI is counted automatically. Type cash sales, stock you bought in cash, or costs. English, Hinglish or Hindi all work.</p>
+    <label for="etext" class="muted">What happened?</label>
+    <input id="etext" placeholder="cash sale 1200">
+    <div class="chips" id="chips"></div>
+    <label for="edate" class="muted">Date</label>
+    <input id="edate" type="date">
+    <div style="margin-top:12px"><button class="btn" id="eadd">Add</button></div>
+    <div id="emsg"></div>
+  </div>
+  <div class="card"><h2>Recently added</h2><div id="entries"></div></div>
+</section>
+
+<section id="t-tax" hidden class="grid g2">
+  <div class="card"><h2>GST</h2><div id="gst"></div></div>
+  <div class="card"><h2>Income tax</h2><div id="itx"></div></div>
+  <div class="card"><h2>Coming up</h2><div id="dues"></div></div>
+  <div class="card"><h2>Please note</h2><p id="disc" class="muted"></p><p class="muted"><b>The app never files or pays anything.</b> It prepares guidance and drafts for you and your accountant.</p><details><summary class="muted">Where these rules come from</summary><ul id="srcs" class="muted"></ul></details></div>
+</section>
+
+<section id="t-share" hidden class="grid g2">
+  <div class="card">
+    <h2>Proof of income for a loan</h2>
+    <p class="muted">With your permission, the app makes a monthly sales statement you can share with a lender. It has totals only: no list of payments and no customer details.</p>
+    <p id="who" class="muted"></p>
+    <button class="btn" id="mk">Make statement</button>
+  </div>
+  <div class="card" id="stmt"><div class="empty">Your statement will appear here.</div></div>
+</section>
+</main>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rs = n => "₹" + Math.round(n).toLocaleString("en-IN");
+const KIND = {sale:"Sale",refund:"Refund",round_trip:"Sent back (not sales)",self_transfer:"Own account",personal_credit:"Personal money",stock_purchase:"Stock",business_expense:"Running cost",loan_repayment:"Loan EMI",personal_spend:"Personal spend"};
+let token = null, cur = null, lang = "en", lastSummary = null, lastDays = [];
+const m = location.hash.match(/token=([\w-]+)/);
+if (m) { token = m[1]; try { sessionStorage.setItem("ubk", token); } catch (e) {} history.replaceState(null, "", location.pathname); }
+else { try { token = sessionStorage.getItem("ubk"); } catch (e) {} }
+async function api(path, opt = {}) {
+  const r = await fetch(path, {...opt, headers: {"Content-Type": "application/json", Authorization: "Bearer " + (token || ""), ...(opt.headers || {})}});
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((b.detail && (b.detail.detail || b.detail)) || r.statusText);
+  return b;
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("main>section").forEach(s => s.hidden = s.id !== "t-" + b.dataset.t);
+});
+document.querySelectorAll(".lang button").forEach(b => b.onclick = () => {
+  lang = b.dataset.l; document.querySelectorAll(".lang button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  if (lastSummary) { $("#say").textContent = lastSummary[lang]; $("#say").lang = lang; }
+});
+const monthName = k => { const [y, mm] = k.split("-"); return new Date(+y, +mm - 1, 1).toLocaleString("en-IN", {month: "long", year: "numeric"}); };
+const q = () => "consent_id=" + encodeURIComponent(cur.bookkeeping_consent);
+
+async function boot() {
+  if (!token) { $("main").innerHTML = '<div class="card empty">Open this app using the link printed by <code>make demo</code>; it carries a temporary key.</div>'; return; }
+  const vs = await api("/demo/vendors");
+  $("#vendor").innerHTML = vs.map(v => `<option value="${esc(v.key)}">${esc(v.name)}</option>`).join("");
+  $("#vendor").onchange = load;
+  ["cash sale 1200", "aaj 1500 cash bikri", "नकद बिक्री 800", "stock 3000", "rent 2000"].forEach(t => {
+    const b = document.createElement("button"); b.textContent = t; b.onclick = () => $("#etext").value = t; $("#chips").appendChild(b);
+  });
+  $("#edate").value = "2026-11-30";
+  await load();
+}
+async function load() {
+  cur = await api("/demo/load/" + $("#vendor").value, {method: "POST"});
+  $("#who").textContent = `Shared only with: ${"Demo NBFC"}, under a separate permission that you can withdraw.`;
+  $("#stmt").innerHTML = '<div class="empty">Your statement will appear here.</div>';
+  await Promise.all([books(), tax(), say()]);
+}
+async function books() {
+  const b = await api(`/vendors/${cur.vendor_id}/books?${q()}`);
+  const keys = Object.keys(b.monthly), mo = b.monthly[keys[keys.length - 1]];
+  $("#mlabel").textContent = `Kept in ${monthName(keys[keys.length - 1])}, after stock and costs`;
+  $("#kept").textContent = rs(mo.kept_after_costs);
+  const up = mo.total_sales ? mo.sales_upi / (mo.sales_upi + mo.sales_cash) * 100 : 0;
+  $("#split").innerHTML = `<i style="width:${up}%;background:var(--teal)"></i><i style="width:${100 - up}%;background:color-mix(in srgb,var(--teal) 45%,transparent)"></i>`;
+  $("#lupi").textContent = "UPI " + rs(mo.sales_upi); $("#lcash").textContent = "Cash " + rs(mo.sales_cash);
+  const L = [["Total sales", mo.total_sales, "in"], ["Stock bought", mo.purchases, "out"], ["Running costs", mo.expenses, "out"], ["Loan EMI paid", mo.loan_repayments, "out"], ["Kept after EMI", mo.kept_after_emi, ""], ["Not counted as income", mo.not_income, ""]];
+  $("#lines").innerHTML = L.map(([k, v, c]) => `<div class="row"><span>${k}</span><span class="${c}">${rs(v)}</span></div>`).join("");
+  lastDays = b.daily_last_30; drawBars(lastDays);
+  $("#recent").innerHTML = b.recent.slice(0, 14).map(t => `<tr><td>${esc(t.day)}</td><td>${esc(KIND[t.category] || t.category)}</td><td class="${t.direction === "credit" ? "in" : "out"}">${t.direction === "credit" ? "+" : "−"}${rs(t.amount)}</td></tr>`).join("");
+  $("#nchk").textContent = b.to_check.length || "";
+  $("#checks").innerHTML = b.to_check.length ? b.to_check.map(t => `<div class="chk"><div><b class="${t.direction === "credit" ? "in" : "out"}">${t.direction === "credit" ? "+" : "−"}${rs(t.amount)}</b> <span class="muted">${esc(t.day)}</span><div class="muted">${esc(t.reason)}</div></div>
+    <select data-id="${esc(t.txn_id)}" aria-label="Kind of payment">${Object.entries(KIND).map(([k, v]) => `<option value="${k}"${k === t.category ? " selected" : ""}>${v}</option>`).join("")}</select></div>`).join("") : '<div class="empty">Nothing to check. Every payment is sorted.</div>';
+  document.querySelectorAll("#checks select").forEach(s => s.onchange = async () => {
+    await api(`/vendors/${cur.vendor_id}/corrections`, {method: "POST", body: JSON.stringify({consent_id: cur.bookkeeping_consent, txn_id: s.dataset.id, category: s.value})});
+    await Promise.all([books(), tax(), say()]);
+  });
+  $("#entries").innerHTML = b.entries_recent.slice(0, 8).map(e => `<div class="row"><span>${esc(e.day)} · ${esc(e.kind.replace("_", " "))}</span><span class="${e.kind === "cash_sale" ? "in" : "out"}">${rs(e.amount)}</span></div>`).join("");
+}
+function drawBars(days) {
+  const s = $("#bars"), W = s.clientWidth || 400, H = s.clientHeight || 170, m = {l: 40, r: 6, t: 8, b: 18};
+  const max = Math.max(...days.map(d => d.sales_upi + d.sales_cash), 1) * 1.1, bw = (W - m.l - m.r) / days.length;
+  const y = v => H - m.b - v / max * (H - m.t - m.b);
+  let o = "";
+  const step = max > 20000 ? 10000 : max > 8000 ? 4000 : 2000;
+  for (let t = 0; t <= max; t += step) o += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${m.l - 4}" y="${y(t) + 4}" text-anchor="end">${t / 1000}k</text>`;
+  days.forEach((d, i) => {
+    const x = m.l + i * bw + 1, w = Math.max(bw - 2, 1);
+    o += `<rect x="${x}" y="${y(d.sales_upi)}" width="${w}" height="${y(0) - y(d.sales_upi)}" fill="var(--teal)" rx="1.5"/>`;
+    o += `<rect x="${x}" y="${y(d.sales_upi + d.sales_cash)}" width="${w}" height="${y(d.sales_upi) - y(d.sales_upi + d.sales_cash)}" fill="color-mix(in srgb,var(--teal) 45%,transparent)" rx="1.5"/>`;
+  });
+  o += `<text x="${m.l}" y="${H - 3}">${days[0]?.day.slice(5) || ""}</text><text x="${W - m.r}" y="${H - 3}" text-anchor="end">${days[days.length - 1]?.day.slice(5) || ""}</text>`;
+  s.innerHTML = o;
+}
+async function say() {
+  const r = await api(`/vendors/${cur.vendor_id}/summary?${q()}`);
+  lastSummary = r; $("#say").textContent = r[lang]; $("#say").lang = lang;
+  $("#saysrc").textContent = r.source === "llm" ? "Written by AI and checked against your numbers." : "Every number comes straight from your books.";
+}
+async function tax() {
+  const t = await api(`/vendors/${cur.vendor_id}/tax?${q()}`);
+  const g = t.gst, it = t.income_tax;
+  $("#gst").innerHTML = `<span class="pill lv-${g.level}">${esc(g.level === "ok" ? "All right" : g.level === "watch" ? "Keep an eye" : g.level === "act" ? "Act now" : "Registered")}</span>
+    <p style="font-weight:700;margin:10px 0 4px">${esc(g.headline)}</p><p class="muted">${esc(g.detail)}</p>
+    <div class="row"><span>Sales so far (${esc(g.financial_year)})</span><span>${rs(g.turnover_so_far)}</span></div>
+    <div class="row"><span>At this pace, full year</span><span>${rs(g.projected_full_year)}</span></div>
+    <div class="row"><span>Registration limit</span><span>${rs(g.threshold)}</span></div>`;
+  $("#itx").innerHTML = `<span class="pill lv-${it.level}">${esc(it.level === "ok" ? "Looks fine" : it.level === "watch" ? "Check" : "Act now")}</span>
+    <p style="font-weight:700;margin:10px 0 4px">${esc(it.headline)}</p><p class="muted">${esc(it.detail)}</p>
+    <div class="row"><span>Digital sales, full year (6%)</span><span>${rs(it.projected_digital)}</span></div>
+    <div class="row"><span>Cash sales, full year (8%)</span><span>${rs(it.projected_cash)}</span></div>
+    <div class="row"><span>Minimum business income</span><span>${rs(it.deemed_profit_minimum)}</span></div><p class="note">${esc(it.note)}</p>`;
+  $("#dues").innerHTML = t.due_dates.length ? t.due_dates.map(d => `<div class="row"><span>${esc(d.what)}</span><span>${esc(d.date)}</span></div>`).join("") : '<p class="muted">No tax dates in the next eight months.</p>';
+  $("#disc").textContent = t.disclaimer;
+  $("#srcs").innerHTML = t.sources.map(s => `<li><a href="${esc(s)}" rel="noreferrer">${esc(s.replace(/^https?:\/\//, "").slice(0, 60))}</a></li>`).join("");
+}
+$("#eadd").onclick = async () => {
+  try {
+    const r = await api(`/vendors/${cur.vendor_id}/entries`, {method: "POST", body: JSON.stringify({consent_id: cur.bookkeeping_consent, text: $("#etext").value, date: $("#edate").value})});
+    $("#emsg").innerHTML = `<div class="msg" style="background:${r.added ? "var(--teal-soft)" : "var(--amber-soft)"}">${esc(r.message)}</div>`;
+    if (r.added) { $("#etext").value = ""; await Promise.all([books(), tax(), say()]); }
+  } catch (e) { $("#emsg").innerHTML = `<div class="msg" style="background:var(--red-soft)">${esc(e.message)}</div>`; }
+};
+$("#mk").onclick = async () => {
+  const s = await api(`/vendors/${cur.vendor_id}/income-statement`, {method: "POST", body: JSON.stringify({consent_id: cur.share_consent, months: 6})});
+  const a = s.average_monthly;
+  $("#stmt").innerHTML = `<h2>Sales statement for ${esc(s.recipient)}</h2>
+    <div class="row"><span>Average UPI sales / month</span><span class="in">${rs(a.upi_sales)}</span></div>
+    <div class="row"><span>Average declared cash / month</span><span>${rs(a.declared_cash_sales)}</span></div>
+    <div class="row"><span><b>Counted for the lender</b></span><span><b>${rs(a.counted_sales)}</b></span></div>
+    <p class="note">${esc(s.how_counted)} ${esc(s.excluded)}</p>
+    <div class="scroll"><table><thead><tr><th>Month</th><th>UPI</th><th>Cash</th><th>Kept</th></tr></thead><tbody>${s.months.map(r => `<tr><td>${esc(r.month)}</td><td>${rs(r.upi_sales)}</td><td>${rs(r.declared_cash_sales)}</td><td>${rs(r.kept_after_costs)}</td></tr>`).join("")}</tbody></table></div>
+    <h2 style="margin-top:14px">Checks</h2><ul class="muted">${s.checks.map(c => `<li>${esc(c)}</li>`).join("")}</ul>`;
+};
+new ResizeObserver(() => { if (lastDays.length) drawBars(lastDays); }).observe($("#bars"));
+boot().catch(e => { $("main").innerHTML = `<div class="card empty">${esc(e.message)}</div>`; });
+}
+</script>
+</body>
+</html>

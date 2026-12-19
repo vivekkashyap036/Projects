@@ -1,0 +1,28 @@
+seed: 11
+version: "ubk-0.1.0"
+
+categoriser:
+  round_trip_window_days: 3      # money sent back to the same person within 3 days
+  round_trip_tolerance: 0.10     # amounts within 10%
+  personal_min_amount: 2000      # a single credit this large from a person is checked with the vendor
+  personal_round_to: 500         # round amounts (multiples of 500) look like personal transfers
+  refund_window_days: 1
+  supplier_keywords: ["mandi", "wholesale", "traders", "agency", "distributor", "supply", "dairy", "foods"]
+  loan_keywords: ["emi", "loan", "nach", "finance"]
+  expense_keywords: ["electricity", "rent", "mobile", "recharge", "fuel", "petrol", "gas"]
+
+proof:
+  # Haircuts when sales figures are used as income proof by a lender.
+  self_declared_cash_haircut: 0.5   # self-declared cash counts at 50% until verified
+  max_cash_to_upi_ratio: 4.0        # declared cash above 4x UPI sales is flagged as implausible
+  min_months: 3
+
+consent:
+  purposes: ["bookkeeping", "share_with_lender"]
+  default_days: {bookkeeping: 365, share_with_lender: 30}
+
+summary:
+  provider: "none"                  # none | openai_compatible | anthropic  (env LLM_PROVIDER overrides)
+  model: "claude-opus-5-5"
+  max_tokens: 2000
+  timeout_s: 30
